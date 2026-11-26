@@ -19,6 +19,7 @@ pub enum Provider {
     ClaudeWeb,
     ChatgptWeb,
     OpencodeWeb,
+    GeminiWeb,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

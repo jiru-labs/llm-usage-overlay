@@ -1,10 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "web-sessions",
-  "description": "Sign-in windows (claude.ai, chatgpt.com, opencode.ai): may only report their usage back",
+  "description": "Sign-in windows (claude.ai, chatgpt.com, opencode.ai, gemini.google.com): may only report their usage back",
   "windows": ["ws-*"],
   "remote": {
-    "urls": ["https://claude.ai/*", "https://chatgpt.com/*", "https://opencode.ai/*"]
+    "urls": ["https://claude.ai/*", "https://chatgpt.com/*", "https://opencode.ai/*", "https://gemini.google.com/*"]
   },
   "permissions": ["allow-report-web-usage"]
 }

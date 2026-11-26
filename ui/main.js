@@ -13,7 +13,7 @@ let timer = null;
 let last = [];
 
 // Plan accounts sign in to the provider's own site inside the app.
-const WEB = { claude_web: "claude.ai", chatgpt_web: "chatgpt.com", opencode_web: "opencode.ai" };
+const WEB = { claude_web: "claude.ai", chatgpt_web: "chatgpt.com", opencode_web: "opencode.ai", gemini_web: "gemini.google.com" };
 
 const tag = (p) => t(`tag.${p}`);
 const hint = (p) => t(`hint.${p}`) + (WEB[p] ? " " + t("hint.signin", { site: WEB[p] }) : "");

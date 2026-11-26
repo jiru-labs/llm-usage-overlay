@@ -110,7 +110,7 @@ pub async fn fetch(client: &reqwest::Client, acc: &Account, secret: Option<Strin
             None => Err("missing admin key".into()),
         },
         // Need the app handle (embedded webview); handled in crate::web_session.
-        Provider::ClaudeWeb | Provider::ChatgptWeb | Provider::OpencodeWeb => {
+        Provider::ClaudeWeb | Provider::ChatgptWeb | Provider::OpencodeWeb | Provider::GeminiWeb => {
             Err("internal: web sessions are fetched elsewhere".into())
         }
     };

@@ -1,5 +1,5 @@
 //! Plan limits through a web session the user signs in to *inside the app*
-//! (claude.ai, chatgpt.com, opencode.ai), so nothing else needs to be installed.
+//! (claude.ai, chatgpt.com, opencode.ai, gemini.google.com), so nothing else needs to be installed.
 //!
 //! Each account gets its own WebView2 profile folder. Usage is read from inside
 //! a page of the site with the page's own `fetch`: the requests are the real
@@ -92,11 +92,34 @@ const OPENCODE: Site = Site {
     send({ ok: true, data: { go: go.ok ? go.json : null, billing: bill.ok ? bill.json : null } });"#,
 };
 
+/// gemini.google.com runs its usage page on a GraphQL endpoint with persisted
+/// queries: `UsagePageQuery` is identified by this signature (from the page's
+/// own bundle, UsagePageLoading-*.js). If Google changes the query, the
+/// signature changes too and the account shows the HTTP error.
+const GEMINI: Site = Site {
+    host: "gemini.google.com",
+    name: "gemini.google.com",
+    login: "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fgemini.google.com%2Fapp",
+    probe: "https://gemini.google.com/_/BardChatUi/manifest.json",
+    body: r#"
+    const sig = '2/oee4e7iJB+YlSRDtGuxpv36rfWVddgii370z2JvCuVM=';
+    const vars = { g1Request: { entrypoints: [] }, workspaceRequest: { recommendationsForSurfaceRequests: [] } };
+    const q = await get('/_/BardChatUi/graphql/schemas/GEMINI_WEB_GRAPHQL/executeQuery?query_signature='
+      + encodeURIComponent(sig) + '&variables=' + encodeURIComponent(JSON.stringify(vars)));
+    if (q.status === 401 || q.status === 403 || (q.ok && q.json === null)) return send({ ok: false, error: 'not signed in to gemini.google.com' });
+    if (!q.ok || q.json === null) return send({ ok: false, error: 'gemini.google.com usage: HTTP ' + q.status });
+    const parts = Array.isArray(q.json) ? q.json : [q.json];
+    const v = parts.map((p) => p && p.data && p.data.viewer).find((x) => x && x.rpcs && x.rpcs.getUsageInfo);
+    if (!v) return send({ ok: false, error: 'not signed in to gemini.google.com' });
+    send({ ok: true, data: v.rpcs.getUsageInfo });"#,
+};
+
 pub fn site(p: Provider) -> Option<&'static Site> {
     match p {
         Provider::ClaudeWeb => Some(&CLAUDE),
         Provider::ChatgptWeb => Some(&CHATGPT),
         Provider::OpencodeWeb => Some(&OPENCODE),
+        Provider::GeminiWeb => Some(&GEMINI),
         _ => None,
     }
 }
@@ -218,6 +241,7 @@ pub async fn fetch(app: &AppHandle, acc: &Account) -> Usage {
     let parsed = res.and_then(|v| match acc.provider {
         Provider::ClaudeWeb => claude_windows(&v),
         Provider::ChatgptWeb => chatgpt_windows(&v),
+        Provider::GeminiWeb => gemini_windows(&v),
         _ => opencode_windows(&v),
     });
     match parsed {
@@ -365,4 +389,36 @@ fn opencode_windows(v: &Value) -> Result<(Vec<Window>, Option<String>), String> 
         return Err("no Go subscription or Zen balance on this workspace".into());
     }
     Ok((ws, Some(notes.join(" · "))))
+}
+
+/// gemini.google.com `getUsageInfo`: compute pools (GXU_FIVE_HOURLY,
+/// GXU_WEEKLY) with `percentageUsed` and `gxu.windowRefreshesAt`.
+fn gemini_windows(v: &Value) -> Result<(Vec<Window>, Option<String>), String> {
+    let mut ws: Vec<Window> = v["pools"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| {
+            let pct = p["percentageUsed"].as_f64()?;
+            let name = match p["poolType"].as_str().unwrap_or("") {
+                "GXU_FIVE_HOURLY" => "5 h".to_string(),
+                "GXU_WEEKLY" => "7 d".to_string(),
+                k => k.trim_start_matches("GXU_").to_lowercase().replace('_', " "),
+            };
+            let resets_at = p["gxu"]["windowRefreshesAt"]
+                .as_str()
+                .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+                .map(|d| d.with_timezone(&Utc).to_rfc3339());
+            Some(Window { name, pct, resets_at })
+        })
+        .collect();
+    ws.sort_by_key(|w| if w.name == "5 h" { 0 } else if w.name == "7 d" { 1 } else { 2 });
+    if ws.is_empty() {
+        return Err("no usage limits in the Gemini response (new format?)".into());
+    }
+    let tier = match v["subscriptionTier"].as_str() {
+        Some("TIER0") | None => "free".to_string(),
+        Some(t) => t.to_lowercase(),
+    };
+    Ok((ws, Some(format!("Google AI {tier} · Gemini app limits"))))
 }

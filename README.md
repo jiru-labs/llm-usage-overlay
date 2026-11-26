@@ -2,7 +2,7 @@
 
 **Know how much AI you're using — without handing your data to anyone else.**
 
-A small always-on-top Windows overlay that shows your plan limits and API spend for **Anthropic (Claude)**, **OpenAI (ChatGPT)** and **OpenCode** at a glance. Local-first, no telemetry, no account of ours, open source.
+A small always-on-top Windows overlay that shows your plan limits and API spend for **Anthropic (Claude)**, **OpenAI (ChatGPT / Codex)**, **Google AI (Gemini)** and **OpenCode** at a glance. Local-first, no telemetry, no account of ours, open source.
 
 Built with [Tauri 2](https://tauri.app) (Rust + WebView2), about 40 MB of RAM.
 
@@ -19,7 +19,8 @@ Built with [Tauri 2](https://tauri.app) (Rust + WebView2), about 40 MB of RAM.
 | Account | You see | You add |
 |---|---|---|
 | **Claude plan** (Pro/Max) | 5-hour and weekly limits (%), reset countdowns. Account-wide: every device counts | Sign in to claude.ai in the window that opens |
-| **ChatGPT plan** (Plus/Pro) | Your plan's Codex limits: 5-hour and weekly (%) | Sign in to chatgpt.com in the window that opens |
+| **ChatGPT / Codex plan** (Plus/Pro) | Your plan's Codex limits: 5-hour and weekly (%) | Sign in to chatgpt.com in the window that opens |
+| **Google AI plan** (free, Plus, Pro, Ultra) | Your Gemini app limits: 5-hour and weekly (%). Antigravity has its own quota and is not shown | Sign in to your Google account in the window that opens |
 | **OpenCode** | Go / Go Plus limits (5 h, weekly, monthly) and your Zen balance | Sign in to opencode.ai in the window that opens |
 | **Anthropic API** | Organization spend today / this week / this month (USD) | An Admin key (`sk-ant-admin…`) |
 | **OpenAI API** | Organization spend today / this week / this month (USD) | An Admin key |
@@ -67,7 +68,7 @@ npm run build    # installer in src-tauri/target/release/bundle/nsis/
 ui/                          plain HTML/CSS/JS, no bundler
 src-tauri/src/lib.rs         window, tray, shortcuts, commands
 src-tauri/src/config.rs      accounts (JSON in %APPDATA%) + keys (Credential Manager)
-src-tauri/src/web_session.rs plan sign-ins (claude.ai, chatgpt.com, opencode.ai)
+src-tauri/src/web_session.rs plan sign-ins (claude.ai, chatgpt.com, opencode.ai, gemini.google.com)
 src-tauri/src/providers/     Admin API spend (Anthropic, OpenAI)
 src-tauri/capabilities/      what each window may call
 ```

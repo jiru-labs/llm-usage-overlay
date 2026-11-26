@@ -9,7 +9,8 @@ Only requests to the providers you added. Nothing else: no telemetry, no update 
 | Account | Requests go to | What is sent |
 |---|---|---|
 | Claude plan | `claude.ai` | Made by the claude.ai page itself, inside the app, with your session. Reads `/api/organizations` and `/api/organizations/{id}/usage` |
-| ChatGPT plan | `chatgpt.com` | Made by the chatgpt.com page itself. Reads `/api/auth/session` and `/backend-api/wham/usage` |
+| ChatGPT / Codex plan | `chatgpt.com` | Made by the chatgpt.com page itself. Reads `/api/auth/session` and `/backend-api/wham/usage` |
+| Google AI plan | `gemini.google.com` | Made by the gemini.google.com page itself. Reads the `UsagePageQuery` GraphQL query its own usage page runs (`/_/BardChatUi/graphql/…/executeQuery`) |
 | OpenCode | `opencode.ai` | Made by the opencode.ai page itself. Reads `/console/api/orgs`, `/console/api/go/status`, `/console/api/billing/status` |
 | Anthropic API | `api.anthropic.com` | Your Admin key, to the official `cost_report` endpoint |
 | OpenAI API | `api.openai.com` | Your Admin key, to the official `organization/costs` endpoint |
@@ -19,7 +20,7 @@ The app's own requests identify themselves honestly as `llm-usage-overlay/<versi
 ## What is official and what is not
 
 - **Official:** the Anthropic and OpenAI Admin APIs.
-- **Unofficial:** the plan endpoints of claude.ai, chatgpt.com and opencode.ai are the internal ones their own websites use. They are undocumented and may change or break without notice.
+- **Unofficial:** the plan endpoints of claude.ai, chatgpt.com, gemini.google.com and opencode.ai are the internal ones their own websites use. They are undocumented and may change or break without notice.
 
 How we use them, and what we don't do:
 
@@ -39,7 +40,7 @@ Removing an account deletes its key or its whole browser profile, which signs th
 ## Isolation
 
 - Each plan account runs in its own window and WebView2 profile.
-- Pages from claude.ai, chatgpt.com and opencode.ai can call exactly one command of the app, `report_web_usage`, and only from their own account's window while on their own site (`src-tauri/capabilities/web-sessions.json`, checked again in `web_session.rs`). They cannot read your keys, your other accounts or your settings.
+- Pages from claude.ai, chatgpt.com, gemini.google.com and opencode.ai can call exactly one command of the app, `report_web_usage`, and only from their own account's window while on their own site (`src-tauri/capabilities/web-sessions.json`, checked again in `web_session.rs`). They cannot read your keys, your other accounts or your settings.
 - The overlay's own page has a strict Content Security Policy and loads nothing from the internet.
 
 ## Things outside our control

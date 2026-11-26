@@ -91,8 +91,9 @@ fn add_account(
                 Provider::Anthropic => "Anthropic API",
                 Provider::Openai => "OpenAI API",
                 Provider::ClaudeWeb => "Claude plan",
-                Provider::ChatgptWeb => "ChatGPT plan",
+                Provider::ChatgptWeb => "ChatGPT / Codex plan",
                 Provider::OpencodeWeb => "OpenCode",
+                Provider::GeminiWeb => "Google AI plan",
             }
             .into()
         } else {
