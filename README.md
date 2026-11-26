@@ -37,6 +37,8 @@ Every installer is built by GitHub Actions from the tagged source, never on anyo
 gh attestation verify llm-usage-overlay_<version>_x64-setup.exe -R jiru-labs/llm-usage-overlay
 ```
 
+Releases up to v0.1.3 were built before the repository moved from `nyakojiru` to `jiru-labs`; their attestations stay with the old owner, so check those with `--owner nyakojiru` instead of `-R …`.
+
 or compare its SHA-256 with `SHA256SUMS.txt` in the release. The installer is not Authenticode-signed (that needs a paid certificate), so Windows SmartScreen will warn the first time: **More info → Run anyway**.
 
 ## Language
