@@ -29,12 +29,12 @@ Plan accounts need nothing else installed: no CLI, no browser extension. API spe
 
 ## Install
 
-Download the installer from [Releases](https://github.com/nyakojiru/llm-usage-overlay/releases). It installs for your user only, no admin rights needed.
+Download the installer from [Releases](https://github.com/jiru-labs/llm-usage-overlay/releases). It installs for your user only, no admin rights needed.
 
 Every installer is built by GitHub Actions from the tagged source, never on anyone's PC. Check it before running it:
 
 ```powershell
-gh attestation verify llm-usage-overlay_<version>_x64-setup.exe -R nyakojiru/llm-usage-overlay
+gh attestation verify llm-usage-overlay_<version>_x64-setup.exe -R jiru-labs/llm-usage-overlay
 ```
 
 or compare its SHA-256 with `SHA256SUMS.txt` in the release. The installer is not Authenticode-signed (that needs a paid certificate), so Windows SmartScreen will warn the first time: **More info → Run anyway**.

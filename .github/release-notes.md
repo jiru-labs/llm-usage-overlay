@@ -3,7 +3,7 @@
 1. Download `llm-usage-overlay_*_x64-setup.exe` below.
 2. Optional, check it: in PowerShell, `Get-FileHash .\llm-usage-overlay_*_x64-setup.exe` must match `SHA256SUMS.txt`.
    With the GitHub CLI you can also prove it was built here from this tag:
-   `gh attestation verify .\llm-usage-overlay_*_x64-setup.exe -R nyakojiru/llm-usage-overlay`
+   `gh attestation verify .\llm-usage-overlay_*_x64-setup.exe -R jiru-labs/llm-usage-overlay`
 3. Run it. The installer isn't code-signed, so Windows SmartScreen will say
    "Windows protected your PC": click **More info → Run anyway**.
    It installs for your user only (no admin rights).

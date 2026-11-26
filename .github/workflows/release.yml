@@ -1,7 +1,7 @@
 # Builds the Windows installer from the tagged source on GitHub's runners and
 # publishes it with SHA-256 checksums and a build-provenance attestation, so
 # anyone can verify the installer was built from this repository:
-#   gh attestation verify <installer.exe> -R nyakojiru/llm-usage-overlay
+#   gh attestation verify <installer.exe> -R jiru-labs/llm-usage-overlay
 name: release
 
 on:
