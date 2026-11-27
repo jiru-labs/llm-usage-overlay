@@ -2,7 +2,9 @@
 
 **Know how much AI you're using — without handing your data to anyone else.**
 
-A small always-on-top Windows overlay that shows your plan limits and API spend for **Anthropic (Claude)**, **OpenAI (ChatGPT / Codex)**, **Google AI (Gemini)** and **OpenCode** at a glance. Local-first, no telemetry, no account of ours, open source.
+A small always-on-top Windows overlay for people who code with AI CLIs. It shows, at a glance, how much of your plan's limits you've used in **Claude Code**, **Codex CLI**, **OpenCode** and **Antigravity CLI**, plus the **Gemini app** and your **Anthropic / OpenAI API** spend. Local-first, no telemetry, no account of ours, open source.
+
+The limits belong to your plan, not to the tool: Claude Code shares them with claude.ai, Codex CLI with the rest of Codex in your ChatGPT plan. So each row below is a plan, and the CLI that uses it.
 
 Built with [Tauri 2](https://tauri.app) (Rust + WebView2), about 40 MB of RAM.
 
@@ -16,16 +18,27 @@ Built with [Tauri 2](https://tauri.app) (Rust + WebView2), about 40 MB of RAM.
 
 ## What it shows
 
-| Account | You see | You add |
-|---|---|---|
-| **Claude plan** (Pro/Max) | 5-hour and weekly limits (%), reset countdowns. Account-wide: every device counts | Sign in to claude.ai in the window that opens |
-| **ChatGPT / Codex plan** (Plus/Pro) | Your plan's Codex limits: 5-hour and weekly (%) | Sign in to chatgpt.com in the window that opens |
-| **Google AI plan** (free, Plus, Pro, Ultra) | Your Gemini app limits: 5-hour and weekly (%). Antigravity has its own quota and is not shown | Sign in to your Google account in the window that opens |
-| **OpenCode** | Go / Go Plus limits (5 h, weekly, monthly) and your Zen balance | Sign in to opencode.ai in the window that opens |
+| Measures | Plan | You see | You add |
+|---|---|---|---|
+| **Claude Code** (and claude.ai, Claude desktop) | Claude Pro / Max | 5-hour and weekly limits (%), reset countdowns. Account-wide: every device counts | Sign in to claude.ai in the window that opens |
+| **Codex CLI** (and the Codex IDE extension, Codex cloud) | ChatGPT Plus / Pro | Your plan's Codex limits: 5-hour and weekly (%) | Sign in to chatgpt.com in the window that opens |
+| **OpenCode** | OpenCode Go / Zen | Go / Go Plus limits (5 h, weekly, monthly) and your Zen balance | Sign in to opencode.ai in the window that opens |
+| **Antigravity CLI** (`agy`) | Google AI Pro / Ultra | Gemini model quota in Antigravity: 5-hour and weekly (%); the Claude/GPT group once you use it | Have agy installed and signed in. See below |
+| **Gemini app** (gemini.google.com, mobile) | Google AI free / Plus / Pro / Ultra | Gemini app limits: 5-hour and weekly (%). Separate from Antigravity's quota | Sign in to your Google account in the window that opens |
 | **Anthropic API** | Organization spend today / this week / this month (USD) | An Admin key (`sk-ant-admin…`) |
 | **OpenAI API** | Organization spend today / this week / this month (USD) | An Admin key |
 
-Plan accounts need nothing else installed: no CLI, no browser extension. API spend uses the providers' official Admin APIs. Periods are UTC, as the providers count them.
+Web-plan accounts need nothing else installed: no CLI, no browser extension. API spend uses the providers' official Admin APIs. Periods are UTC, as the providers count them.
+
+### Antigravity CLI
+
+Antigravity has no web page or API for its quota. It does have an official [status-line hook](https://antigravity.google/docs/cli/statusline/): whenever the agent changes state, agy runs a command and hands it a JSON report that includes your quota. Adding the account writes this to `%USERPROFILE%.geminiantigravity-clisettings.json`:
+
+```json
+"statusLine": { "type": "command", "command": "more > C:\Users\you\.gemini\antigravity-cli\llm-usage-overlay-statusline.json", "stack_with_default": true }
+```
+
+(with the real path). That's Windows' own `more` copying agy's report to a file in agy's folder, which this app reads: nothing installed, no token, nothing sent anywhere, and agy's own status line stays as it was. It won't touch a status line you already have. Removing the account removes the hook and the file (remove it before uninstalling the app; if you don't, the hook just keeps writing that small file and nothing breaks). The numbers are as fresh as the last time you used agy; the account's note says how old they are.
 
 ## Install
 
@@ -71,7 +84,7 @@ ui/                          plain HTML/CSS/JS, no bundler
 src-tauri/src/lib.rs         window, tray, shortcuts, commands
 src-tauri/src/config.rs      accounts (JSON in %APPDATA%) + keys (Credential Manager)
 src-tauri/src/web_session.rs plan sign-ins (claude.ai, chatgpt.com, opencode.ai, gemini.google.com)
-src-tauri/src/providers/     Admin API spend (Anthropic, OpenAI)
+src-tauri/src/providers/     Admin API spend (Anthropic, OpenAI), Antigravity CLI hook
 src-tauri/capabilities/      what each window may call
 ```
 

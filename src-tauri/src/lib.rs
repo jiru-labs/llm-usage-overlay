@@ -77,6 +77,12 @@ fn add_account(
     budget_month: Option<f64>,
 ) -> Result<Config, String> {
     let mut cfg = config::load(&app);
+    if provider == Provider::AntigravityCli {
+        if cfg.accounts.iter().any(|a| a.provider == Provider::AntigravityCli) {
+            return Err("Antigravity CLI is already added".into());
+        }
+        providers::antigravity::connect(&app)?;
+    }
     let id = format!("acc-{}", chrono::Utc::now().timestamp_millis());
     if let Some(s) = secret.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         config::set_secret(&id, s)?;
@@ -90,10 +96,11 @@ fn add_account(
             match provider {
                 Provider::Anthropic => "Anthropic API",
                 Provider::Openai => "OpenAI API",
-                Provider::ClaudeWeb => "Claude plan",
-                Provider::ChatgptWeb => "ChatGPT / Codex plan",
+                Provider::ClaudeWeb => "Claude Code",
+                Provider::ChatgptWeb => "Codex",
                 Provider::OpencodeWeb => "OpenCode",
-                Provider::GeminiWeb => "Google AI plan",
+                Provider::GeminiWeb => "Gemini app",
+                Provider::AntigravityCli => "Antigravity CLI",
             }
             .into()
         } else {
@@ -108,6 +115,9 @@ fn add_account(
 #[tauri::command]
 async fn remove_account(app: AppHandle, id: String) -> Result<Config, String> {
     let mut cfg = config::load(&app);
+    if cfg.accounts.iter().any(|a| a.id == id && a.provider == Provider::AntigravityCli) {
+        providers::antigravity::disconnect(&app);
+    }
     cfg.accounts.retain(|a| a.id != id);
     config::delete_secret(&id);
     web_session::forget(&app, &id);
@@ -132,7 +142,13 @@ async fn fetch_all(app: AppHandle) -> Vec<providers::Usage> {
         let client = &client;
         let app = &app;
         async move {
-            if web_session::site(a.provider).is_some() {
+            if a.provider == Provider::AntigravityCli {
+                let mut u = providers::base_usage(a);
+                if let Err(e) = providers::antigravity::fetch(app, &mut u) {
+                    u.error = Some(e);
+                }
+                u
+            } else if web_session::site(a.provider).is_some() {
                 web_session::fetch(app, a).await
             } else {
                 providers::fetch(client, a, config::get_secret(&a.id)).await

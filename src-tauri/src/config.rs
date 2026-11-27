@@ -20,6 +20,8 @@ pub enum Provider {
     ChatgptWeb,
     OpencodeWeb,
     GeminiWeb,
+    /// Antigravity CLI (agy) quota, from its status-line hook. See providers/antigravity.rs.
+    AntigravityCli,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

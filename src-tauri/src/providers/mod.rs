@@ -3,6 +3,7 @@
 //! that is how the providers bucket their own data.
 
 mod anthropic;
+pub mod antigravity;
 mod openai;
 
 use crate::config::{Account, Provider};
@@ -110,8 +111,8 @@ pub async fn fetch(client: &reqwest::Client, acc: &Account, secret: Option<Strin
             None => Err("missing admin key".into()),
         },
         // Need the app handle (embedded webview); handled in crate::web_session.
-        Provider::ClaudeWeb | Provider::ChatgptWeb | Provider::OpencodeWeb | Provider::GeminiWeb => {
-            Err("internal: web sessions are fetched elsewhere".into())
+        Provider::ClaudeWeb | Provider::ChatgptWeb | Provider::OpencodeWeb | Provider::GeminiWeb | Provider::AntigravityCli => {
+            Err("internal: fetched elsewhere".into())
         }
     };
     if let Err(e) = res {

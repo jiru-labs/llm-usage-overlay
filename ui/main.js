@@ -322,8 +322,9 @@ function renderSettings() {
 
 function syncForm() {
   const p = $("provider").value;
-  $("row-secret").hidden = !!WEB[p];
-  $("row-budget").hidden = !!WEB[p];
+  const plan = !!WEB[p] || p === "antigravity_cli";
+  $("row-secret").hidden = plan;
+  $("row-budget").hidden = plan;
   $("hint").textContent = hint(p);
 }
 
