@@ -1,9 +1,17 @@
-## What's new in v0.1.5
+## What's new in v0.1.6
+
+- Spanish: the age of the Antigravity data now reads «agy hace 21 min» instead of staying in English.
+
+## Novedades de la v0.1.6
+
+- En español, la antigüedad del dato de Antigravity ahora dice «agy hace 21 min» en vez de quedarse en inglés.
+
+## v0.1.5
 
 - **Antigravity CLI (`agy`)**: your Google AI plan's Antigravity quota (Gemini models, 5 h and weekly), read from agy's official status-line hook. Nothing to install, no token, no impersonation. See the README.
 - Clearer names: each account now says which CLI it measures (Claude Code, Codex CLI, OpenCode, Antigravity CLI) and which plan the limits belong to. The Gemini app is listed as such, separate from Antigravity.
 
-## Novedades de la v0.1.5
+## v0.1.5 (español)
 
 - **Antigravity CLI (`agy`)**: la cuota de Antigravity de tu plan de Google AI (modelos Gemini, 5 h y semanal), leída del gancho oficial de línea de estado de agy. Sin instalar nada, sin tokens, sin suplantar a nadie. Detalles en el README.
 - Nombres más claros: cada cuenta dice qué CLI mide (Claude Code, Codex CLI, OpenCode, Antigravity CLI) y de qué plan son los límites. La app Gemini aparece como tal, aparte de Antigravity.

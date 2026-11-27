@@ -186,7 +186,7 @@ const BACKEND_ES = [
   [/^Antigravity data is being written.*$/, "agy está escribiendo sus datos; se reintenta en la próxima actualización"],
   [/^no Gemini quota in Antigravity's data.*$/, "agy no informó cuota de Gemini (¿formato nuevo?)"],
   [/^agy just now$/, "agy hace un momento"],
-  [/^agy (d+) (min|h|d) ago$/, "agy hace $1 $2"],
+  [/^agy (\d+) (min|h|d) ago$/, "agy hace $1 $2"],
   [/^OpenAI cost data can lag by hours$/, "el costo de OpenAI puede llegar con horas de retraso"],
 ];
 
