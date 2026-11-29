@@ -1,10 +1,12 @@
-## What's new in v0.1.6
+## What's new in v0.1.7
 
-- Spanish: the age of the Antigravity data now reads «agy hace 21 min» instead of staying in English.
+- **Antigravity fix**: leaving agy with `/exit` blanked the saved quota, so the overlay kept showing old numbers. The hook now writes to a temp file and only replaces the snapshot when it got data. Existing setups are upgraded automatically.
+- A limit that is already used up now shows when it comes back (↻ 2 h 15 min) instead of «⚠ 0 min».
 
-## Novedades de la v0.1.6
+## Novedades de la v0.1.7
 
-- En español, la antigüedad del dato de Antigravity ahora dice «agy hace 21 min» en vez de quedarse en inglés.
+- **Arreglo de Antigravity**: salir de agy con `/exit` dejaba en blanco la cuota guardada y el overlay seguía con números viejos. El gancho ahora escribe en un temporal y solo reemplaza el dato si recibió algo. Las instalaciones existentes se actualizan solas.
+- Un límite ya agotado muestra cuándo vuelve (↻ 2 h 15 min) en vez de «⚠ 0 min».
 
 ## v0.1.5
 

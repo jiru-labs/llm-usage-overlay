@@ -185,7 +185,8 @@ function renderAccount(u) {
       const p = pace(u, w);
       const st = limitState(w, p);
       const proj = Math.max(w.pct, Math.min(100, p?.proj ?? w.pct));
-      const right = p?.hits
+      // Already at the limit: what matters is when it comes back, not "⚠ 0 min".
+      const right = p?.hits && w.pct < 100
         ? `⚠ ${fmtDur(p.eta)}`
         : w.resets_at ? `↻ ${new Date(w.resets_at) > Date.now() ? fmtDur(new Date(w.resets_at) - Date.now()) : "…"}` : "";
       const tip = [wname(w.name), w.resets_at ? untilText(w.resets_at) : "", p ? p.text : ""].filter(Boolean).join(" · ");

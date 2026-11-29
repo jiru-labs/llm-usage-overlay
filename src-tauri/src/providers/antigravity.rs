@@ -8,7 +8,10 @@
 //!
 //! So the hook is Windows' own `more`, redirected to a file in agy's own
 //! folder: nothing to install, no impersonation, no token, nothing leaves
-//! the machine. `stack_with_default` keeps agy's own status line as it was.
+//! the machine. It writes to a temp file and only swaps it in when it got
+//! data: on `/exit` agy runs the hook once more with nothing to read, and a
+//! plain `more > file` blanked the snapshot (seen with agy 1.5.19).
+//! `stack_with_default` keeps agy's own status line as it was.
 //! The catch: the numbers are as fresh as the last time agy ran.
 
 use super::{Usage, Window};
@@ -30,6 +33,12 @@ fn snapshot_path(_app: &AppHandle) -> Result<PathBuf, String> {
     Ok(agy_dir()?.join(SNAPSHOT))
 }
 
+fn tmp_path(snapshot: &Path) -> PathBuf {
+    let mut t = snapshot.as_os_str().to_owned();
+    t.push(".tmp");
+    PathBuf::from(t)
+}
+
 fn agy_settings() -> Result<PathBuf, String> {
     Ok(agy_dir()?.join("settings.json"))
 }
@@ -41,7 +50,30 @@ fn hook_command(snapshot: &Path) -> Result<String, String> {
     if p.chars().any(|c| c.is_whitespace() || "&|<>^%\"()".contains(c)) {
         return Err(format!("unsupported path for the Antigravity hook: {p}"));
     }
-    Ok(format!("more > {p}"))
+    let t = tmp_path(snapshot);
+    let t = t.to_string_lossy();
+    Ok(format!("more > {t} && findstr . {t} >nul && move /y {t} {p} >nul"))
+}
+
+/// The hook v0.1.5–v0.1.6 registered; swapped for `hook_command` on sight.
+fn legacy_hook_command(snapshot: &Path) -> String {
+    format!("more > {}", snapshot.to_string_lossy())
+}
+
+/// Replace an old hook of ours with the current one. Anything else is left alone.
+fn upgrade_hook(snapshot: &Path) {
+    let (Ok(settings), Ok(cmd)) = (agy_settings(), hook_command(snapshot)) else { return };
+    let Ok(mut m) = read_settings(&settings) else { return };
+    let legacy = legacy_hook_command(snapshot);
+    if m.get("statusLine").and_then(|s| s["command"].as_str()) != Some(legacy.as_str()) {
+        return;
+    }
+    if let Some(Value::Object(sl)) = m.get_mut("statusLine") {
+        sl.insert("command".into(), Value::String(cmd));
+    }
+    if let Ok(out) = serde_json::to_string_pretty(&Value::Object(m)) {
+        let _ = std::fs::write(&settings, out);
+    }
 }
 
 fn read_settings(path: &Path) -> Result<serde_json::Map<String, Value>, String> {
@@ -69,6 +101,11 @@ pub fn connect(app: &AppHandle) -> Result<(), String> {
         if cur["command"].as_str() == Some(cmd.as_str()) {
             return Ok(());
         }
+        let snap = snapshot_path(app)?;
+        if cur["command"].as_str() == Some(legacy_hook_command(&snap).as_str()) {
+            upgrade_hook(&snap);
+            return Ok(());
+        }
         return Err("Antigravity already has a custom status line (statusLine in settings.json)".into());
     }
     m.insert(
@@ -84,7 +121,8 @@ pub fn disconnect(app: &AppHandle) {
     let Ok(snap) = snapshot_path(app) else { return };
     if let (Ok(settings), Ok(cmd)) = (agy_settings(), hook_command(&snap)) {
         if let Ok(mut m) = read_settings(&settings) {
-            if m.get("statusLine").and_then(|s| s["command"].as_str()) == Some(cmd.as_str()) {
+            let cur = m.get("statusLine").and_then(|s| s["command"].as_str());
+            if cur == Some(cmd.as_str()) || cur == Some(legacy_hook_command(&snap).as_str()) {
                 m.remove("statusLine");
                 if let Ok(out) = serde_json::to_string_pretty(&Value::Object(m)) {
                     let _ = std::fs::write(&settings, out);
@@ -92,12 +130,16 @@ pub fn disconnect(app: &AppHandle) {
             }
         }
     }
+    let _ = std::fs::remove_file(tmp_path(&snap));
     let _ = std::fs::remove_file(snap);
 }
 
 pub fn fetch(app: &AppHandle, u: &mut Usage) -> Result<(), String> {
     let path = snapshot_path(app)?;
+    upgrade_hook(&path);
     let raw = match std::fs::read_to_string(&path) {
+        // Blanked by the old hook on agy's /exit.
+        Ok(s) if s.trim().is_empty() => return Err("no Antigravity data yet: open agy once".into()),
         Ok(s) => s,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return Err("no Antigravity data yet: open agy once".into())
@@ -225,7 +267,11 @@ mod tests {
 
     #[test]
     fn hook_path_rules() {
-        assert_eq!(hook_command(Path::new(r"C:\Users\a\x.json")).unwrap(), r"more > C:\Users\a\x.json");
+        assert_eq!(
+            hook_command(Path::new(r"C:\Users\a\x.json")).unwrap(),
+            r"more > C:\Users\a\x.json.tmp && findstr . C:\Users\a\x.json.tmp >nul && move /y C:\Users\a\x.json.tmp C:\Users\a\x.json >nul"
+        );
+        assert_eq!(legacy_hook_command(Path::new(r"C:\Users\a\x.json")), r"more > C:\Users\a\x.json");
         assert!(hook_command(Path::new(r"C:\Users\a b\x.json")).is_err());
     }
 }
