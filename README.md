@@ -1,5 +1,13 @@
 # llm-usage-overlay
 
+[![release](https://img.shields.io/github/v/release/jiru-labs/llm-usage-overlay?label=release&color=1f6feb)](https://github.com/jiru-labs/llm-usage-overlay/releases/latest)
+[![license](https://img.shields.io/github/license/jiru-labs/llm-usage-overlay?label=license&color=1f6feb)](LICENSE)
+[![Build](https://img.shields.io/github/actions/workflow/status/jiru-labs/llm-usage-overlay/release.yml?label=Build&logo=github)](https://github.com/jiru-labs/llm-usage-overlay/actions/workflows/release.yml)
+<br>
+[![platform](https://img.shields.io/badge/platform-Windows-0078D4)](https://github.com/jiru-labs/llm-usage-overlay/releases/latest)
+[![built with](https://img.shields.io/badge/built%20with-Tauri%202-24C8DB?logo=tauri&logoColor=white)](https://tauri.app)
+[![downloads](https://img.shields.io/github/downloads/jiru-labs/llm-usage-overlay/total?color=2ea043)](https://github.com/jiru-labs/llm-usage-overlay/releases)
+
 **Know how much AI you're using — without handing your data to anyone else.**
 
 A small always-on-top Windows overlay for people who code with AI CLIs. It shows, at a glance, how much of your plan's limits you've used in **Claude Code**, **Codex CLI**, **OpenCode** and **Antigravity CLI**, plus the **Gemini app** and your **Anthropic / OpenAI API** spend. Local-first, no telemetry, no account of ours, open source.
