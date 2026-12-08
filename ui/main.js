@@ -398,6 +398,15 @@ $("grip").onmousedown = (e) => { e.preventDefault(); win.startResizeDragging("Ea
 
 listen("ghost", (e) => document.body.classList.toggle("ghost", !!e.payload));
 listen("web-signed-in", () => { showSettings(false); });
+// agy answered in the background: swap in that one account, no refetch of the rest.
+listen("antigravity-usage", (e) => {
+  const i = last.findIndex((u) => u.id === e.payload?.id);
+  if (i < 0) return;
+  last[i] = e.payload;
+  record(last);
+  checkAlerts(last);
+  if ($("view-settings").hidden) renderUsage();
+});
 
 (async () => {
   const langPref = store.get("language", "auto");

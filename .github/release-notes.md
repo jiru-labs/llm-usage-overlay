@@ -1,12 +1,18 @@
-## What's new in v0.1.7
+## What's new in v0.1.8
 
-- **Antigravity fix**: leaving agy with `/exit` blanked the saved quota, so the overlay kept showing old numbers. The hook now writes to a temp file and only replaces the snapshot when it got data. Existing setups are upgraded automatically.
-- A limit that is already used up now shows when it comes back (↻ 2 h 15 min) instead of «⚠ 0 min».
+- **Antigravity is now read live with `agy usage`**: the overlay used to read agy's status-line hook, which only updated while agy ran on this PC. Quota spent anywhere else (another computer, the IDE) never showed up and, once the windows reset, it read 0 %. agy 1.5.26 added an official `agy usage --json` command: the app now runs it with no window on every refresh. No prompt, no quota used, no token stored, and nothing written to agy's settings.
+- The old hook and its files are removed from agy's folder automatically.
+- Needs agy 1.5.26 or later (agy updates itself; or run `agy update`).
 
-## Novedades de la v0.1.7
+## Novedades de la v0.1.8
 
-- **Arreglo de Antigravity**: salir de agy con `/exit` dejaba en blanco la cuota guardada y el overlay seguía con números viejos. El gancho ahora escribe en un temporal y solo reemplaza el dato si recibió algo. Las instalaciones existentes se actualizan solas.
-- Un límite ya agotado muestra cuándo vuelve (↻ 2 h 15 min) en vez de «⚠ 0 min».
+- **Antigravity se lee en vivo con `agy usage`**: el overlay leía el gancho de línea de estado de agy, que solo se actualizaba mientras agy corría en este PC. La cuota gastada en otro sitio (otro equipo, el IDE) no aparecía y, al reiniciarse las ventanas, marcaba 0 %. agy 1.5.26 trae un comando oficial, `agy usage --json`: la app ahora lo ejecuta sin ventana en cada actualización. Sin prompt, sin gastar cuota, sin guardar tokens y sin tocar los ajustes de agy.
+- El gancho viejo y sus ficheros se quitan solos de la carpeta de agy.
+- Necesita agy 1.5.26 o posterior (agy se actualiza solo; o ejecuta `agy update`).
+
+## v0.1.7
+
+- Leaving agy with `/exit` no longer blanks the saved quota. A limit that is already used up shows when it comes back (↻ 2 h 15 min).
 
 ## v0.1.5
 

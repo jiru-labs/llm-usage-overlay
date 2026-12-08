@@ -31,7 +31,7 @@ Built with [Tauri 2](https://tauri.app) (Rust + WebView2), about 40 MB of RAM.
 | **Claude Code** (and claude.ai, Claude desktop) | Claude Pro / Max | 5-hour and weekly limits (%), reset countdowns. Account-wide: every device counts | Sign in to claude.ai in the window that opens |
 | **Codex CLI** (and the Codex IDE extension, Codex cloud) | ChatGPT Plus / Pro | Your plan's Codex limits: 5-hour and weekly (%) | Sign in to chatgpt.com in the window that opens |
 | **OpenCode** | OpenCode Go / Zen | Go / Go Plus limits (5 h, weekly, monthly) and your Zen balance | Sign in to opencode.ai in the window that opens |
-| **Antigravity CLI** (`agy`) | Google AI Pro / Ultra | Gemini model quota in Antigravity: 5-hour and weekly (%); the Claude/GPT group once you use it | Have agy installed and signed in. See below |
+| **Antigravity CLI** (`agy`) | Google AI Pro / Ultra | Gemini model quota in Antigravity: 5-hour and weekly (%); the Claude/GPT group once you use it | agy 1.5.26 or later, installed and signed in. See below |
 | **Gemini app** (gemini.google.com, mobile) | Google AI free / Plus / Pro / Ultra | Gemini app limits: 5-hour and weekly (%). Separate from Antigravity's quota | Sign in to your Google account in the window that opens |
 | **Anthropic API** | Organization spend today / this week / this month (USD) | An Admin key (`sk-ant-admin…`) |
 | **OpenAI API** | Organization spend today / this week / this month (USD) | An Admin key |
@@ -40,13 +40,9 @@ Web-plan accounts need nothing else installed: no CLI, no browser extension. API
 
 ### Antigravity CLI
 
-Antigravity has no web page or API for its quota. It does have an official [status-line hook](https://antigravity.google/docs/cli/statusline/): whenever the agent changes state, agy runs a command and hands it a JSON report that includes your quota. Adding the account writes this to `%USERPROFILE%.geminiantigravity-clisettings.json`:
+Antigravity has no web page or API for its quota, but agy itself has a command for it (since 1.5.26): `agy usage --json`. On every refresh the app runs it with no window and reads the answer. agy signs in as usual and asks Google itself; the app stores no token, sends nothing anywhere, sends no prompt and uses no quota. Nothing is written to agy's settings. Because agy asks the server, use from anywhere else (another computer, the IDE) shows up too.
 
-```json
-"statusLine": { "type": "command", "command": "more > C:\Users\you\.gemini\antigravity-cli\llm-usage-overlay-statusline.json", "stack_with_default": true }
-```
-
-(with the real path). That's Windows' own `more` copying agy's report to a file in agy's folder, which this app reads: nothing installed, no token, nothing sent anywhere, and agy's own status line stays as it was. It won't touch a status line you already have. Removing the account removes the hook and the file (remove it before uninstalling the app; if you don't, the hook just keeps writing that small file and nothing breaks). The numbers are as fresh as the last time you used agy; the account's note says how old they are.
+Versions 0.1.5–0.1.7 read agy's status-line hook instead, which only updated while agy ran on this PC. From 0.1.8 that hook and its files are removed from agy's folder automatically.
 
 ## Install
 
@@ -92,7 +88,7 @@ ui/                          plain HTML/CSS/JS, no bundler
 src-tauri/src/lib.rs         window, tray, shortcuts, commands
 src-tauri/src/config.rs      accounts (JSON in %APPDATA%) + keys (Credential Manager)
 src-tauri/src/web_session.rs plan sign-ins (claude.ai, chatgpt.com, opencode.ai, gemini.google.com)
-src-tauri/src/providers/     Admin API spend (Anthropic, OpenAI), Antigravity CLI hook
+src-tauri/src/providers/     Admin API spend (Anthropic, OpenAI), Antigravity CLI (agy usage)
 src-tauri/capabilities/      what each window may call
 ```
 

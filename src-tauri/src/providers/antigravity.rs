@@ -1,128 +1,84 @@
 //! Antigravity CLI (`agy`) plan quota.
 //!
-//! agy has no web page or API for its quota. What it does document is its
-//! status-line hook: on every agent state change it runs a command with
-//! `cmd /c` and pipes a JSON snapshot to it, including `quota` (per bucket:
-//! `remaining_fraction`, `reset_time`), `plan_tier` and `email`.
-//! (https://antigravity.google/docs/cli/statusline/)
+//! agy has no web page or API for its quota, but since 1.5.26 it has a
+//! command for it: `agy usage --json` prints each quota bucket
+//! (`gemini-5h`, `gemini-weekly`, `3p-5h`, `3p-weekly`) with
+//! `remaining_fraction` and `reset_time`. The app runs it hidden on every
+//! refresh (see `fetch`): agy signs in as usual and asks Google itself; the
+//! app sends nothing anywhere, stores no token and uses no quota.
 //!
-//! So the hook is Windows' own `more`, redirected to a file in agy's own
-//! folder: nothing to install, no impersonation, no token, nothing leaves
-//! the machine. It writes to a temp file and only swaps it in when it got
-//! data: on `/exit` agy runs the hook once more with nothing to read, and a
-//! plain `more > file` blanked the snapshot (seen with agy 1.5.19).
-//! `stack_with_default` keeps agy's own status line as it was.
-//! The catch: the numbers are as fresh as the last time agy ran.
+//! v0.1.5–v0.1.7 read a status-line hook instead; it only updated while agy
+//! was running on this PC. That hook and its files are removed on sight.
 
 use super::{Usage, Window};
 use chrono::{DateTime, Utc};
-use serde_json::{json, Value};
+use serde_json::Value;
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use tauri::AppHandle;
+use std::process::{Command, Stdio};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter};
 
-/// Lives in agy's own folder, not ours: if this app is uninstalled with its
-/// data, the hook still has somewhere to write and agy shows no errors.
-const SNAPSHOT: &str = "llm-usage-overlay-statusline.json";
+/// Normally ~3–4 s, ~40 s seen with slow networks; past this it is stuck.
+const RUN_TIMEOUT: Duration = Duration::from_secs(90);
 
 fn agy_dir() -> Result<PathBuf, String> {
     let home = std::env::var_os("USERPROFILE").ok_or("no USERPROFILE")?;
     Ok(Path::new(&home).join(".gemini").join("antigravity-cli"))
 }
 
-fn snapshot_path(_app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(agy_dir()?.join(SNAPSHOT))
+fn agy_exe() -> Option<PathBuf> {
+    let local = std::env::var_os("LOCALAPPDATA")
+        .map(|d| Path::new(&d).join("agy").join("bin").join("agy.exe"))
+        .filter(|p| p.is_file());
+    local.or_else(|| {
+        let paths = std::env::var_os("PATH")?;
+        std::env::split_paths(&paths).map(|d| d.join("agy.exe")).find(|p| p.is_file())
+    })
 }
 
-fn tmp_path(snapshot: &Path) -> PathBuf {
-    let mut t = snapshot.as_os_str().to_owned();
-    t.push(".tmp");
-    PathBuf::from(t)
+pub fn connect() -> Result<(), String> {
+    agy_exe().ok_or("Antigravity CLI not found: install agy and sign in first")?;
+    remove_old_hook();
+    Ok(())
 }
 
-fn agy_settings() -> Result<PathBuf, String> {
-    Ok(agy_dir()?.join("settings.json"))
-}
-
-/// agy passes the command to `cmd /c` with any quotes escaped, so quoting a
-/// path does not work: the path must not need quoting.
-fn hook_command(snapshot: &Path) -> Result<String, String> {
-    let p = snapshot.to_string_lossy();
-    if p.chars().any(|c| c.is_whitespace() || "&|<>^%\"()".contains(c)) {
-        return Err(format!("unsupported path for the Antigravity hook: {p}"));
+pub fn disconnect() {
+    remove_old_hook();
+    if let Ok(dir) = agy_dir() {
+        let _ = std::fs::remove_file(dir.join(AGY_LOG));
     }
-    let t = tmp_path(snapshot);
-    let t = t.to_string_lossy();
-    Ok(format!("more > {t} && findstr . {t} >nul && move /y {t} {p} >nul"))
+    *state() = State { good: None, err: None, last_run: None, running: false };
 }
 
-/// The hook v0.1.5–v0.1.6 registered; swapped for `hook_command` on sight.
-fn legacy_hook_command(snapshot: &Path) -> String {
-    format!("more > {}", snapshot.to_string_lossy())
-}
-
-/// Replace an old hook of ours with the current one. Anything else is left alone.
-fn upgrade_hook(snapshot: &Path) {
-    let (Ok(settings), Ok(cmd)) = (agy_settings(), hook_command(snapshot)) else { return };
-    let Ok(mut m) = read_settings(&settings) else { return };
-    let legacy = legacy_hook_command(snapshot);
-    if m.get("statusLine").and_then(|s| s["command"].as_str()) != Some(legacy.as_str()) {
-        return;
-    }
-    if let Some(Value::Object(sl)) = m.get_mut("statusLine") {
-        sl.insert("command".into(), Value::String(cmd));
-    }
-    if let Ok(out) = serde_json::to_string_pretty(&Value::Object(m)) {
-        let _ = std::fs::write(&settings, out);
+/// Take out the status-line hook older versions put in agy's settings.json
+/// (only if it is exactly ours), and the files it wrote.
+fn remove_old_hook() {
+    if let Ok(dir) = agy_dir() {
+        remove_old_hook_in(&dir);
     }
 }
 
-fn read_settings(path: &Path) -> Result<serde_json::Map<String, Value>, String> {
-    match std::fs::read_to_string(path) {
-        Ok(s) if s.trim().is_empty() => Ok(Default::default()),
-        Ok(s) => match serde_json::from_str::<Value>(s.trim_start_matches('\u{feff}')) {
-            Ok(Value::Object(m)) => Ok(m),
-            _ => Err("could not read Antigravity's settings.json".into()),
-        },
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Default::default()),
-        Err(e) => Err(e.to_string()),
-    }
+const SNAPSHOT: &str = "llm-usage-overlay-statusline.json";
+
+fn old_hook_commands(dir: &Path) -> [String; 3] {
+    let p = dir.join(SNAPSHOT);
+    let p = p.to_string_lossy();
+    let t = format!("{p}.tmp");
+    [
+        format!("more > {p}"),
+        format!("more > {t} && findstr . {t} >nul && move /y {t} {p} >nul"),
+        format!("more > {t} && findstr quota {t} >nul && move /y {t} {p} >nul"),
+    ]
 }
 
-/// Register the hook in agy's settings.json. Never overwrites a status line
-/// the user already has.
-pub fn connect(app: &AppHandle) -> Result<(), String> {
-    let settings = agy_settings()?;
-    if !settings.parent().is_some_and(|d| d.is_dir()) {
-        return Err("Antigravity CLI not found: install agy and sign in first".into());
-    }
-    let cmd = hook_command(&snapshot_path(app)?)?;
-    let mut m = read_settings(&settings)?;
-    if let Some(cur) = m.get("statusLine") {
-        if cur["command"].as_str() == Some(cmd.as_str()) {
-            return Ok(());
-        }
-        let snap = snapshot_path(app)?;
-        if cur["command"].as_str() == Some(legacy_hook_command(&snap).as_str()) {
-            upgrade_hook(&snap);
-            return Ok(());
-        }
-        return Err("Antigravity already has a custom status line (statusLine in settings.json)".into());
-    }
-    m.insert(
-        "statusLine".into(),
-        json!({ "type": "command", "command": cmd, "stack_with_default": true }),
-    );
-    let out = serde_json::to_string_pretty(&Value::Object(m)).map_err(|e| e.to_string())?;
-    std::fs::write(&settings, out).map_err(|e| e.to_string())
-}
-
-/// Undo `connect`: remove our hook (only ours) and the snapshot.
-pub fn disconnect(app: &AppHandle) {
-    let Ok(snap) = snapshot_path(app) else { return };
-    if let (Ok(settings), Ok(cmd)) = (agy_settings(), hook_command(&snap)) {
-        if let Ok(mut m) = read_settings(&settings) {
-            let cur = m.get("statusLine").and_then(|s| s["command"].as_str());
-            if cur == Some(cmd.as_str()) || cur == Some(legacy_hook_command(&snap).as_str()) {
+fn remove_old_hook_in(dir: &Path) {
+    let settings = dir.join("settings.json");
+    if let Ok(s) = std::fs::read_to_string(&settings) {
+        if let Ok(Value::Object(mut m)) = serde_json::from_str::<Value>(s.trim_start_matches('\u{feff}')) {
+            let cur = m.get("statusLine").and_then(|s| s["command"].as_str()).map(String::from);
+            if cur.is_some_and(|c| old_hook_commands(dir).contains(&c)) {
                 m.remove("statusLine");
                 if let Ok(out) = serde_json::to_string_pretty(&Value::Object(m)) {
                     let _ = std::fs::write(&settings, out);
@@ -130,65 +86,192 @@ pub fn disconnect(app: &AppHandle) {
             }
         }
     }
-    let _ = std::fs::remove_file(tmp_path(&snap));
-    let _ = std::fs::remove_file(snap);
+    for f in [SNAPSHOT, "llm-usage-overlay-statusline.json.tmp"] {
+        let _ = std::fs::remove_file(dir.join(f));
+    }
 }
 
-pub fn fetch(app: &AppHandle, u: &mut Usage) -> Result<(), String> {
-    let path = snapshot_path(app)?;
-    upgrade_hook(&path);
-    let raw = match std::fs::read_to_string(&path) {
-        // Blanked by the old hook on agy's /exit.
-        Ok(s) if s.trim().is_empty() => return Err("no Antigravity data yet: open agy once".into()),
-        Ok(s) => s,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            return Err("no Antigravity data yet: open agy once".into())
+/// agy's log for our runs, in agy's folder.
+const AGY_LOG: &str = "llm-usage-overlay-agy.log";
+
+/// Never run agy more often than this (manual refreshes in a row).
+const MIN_GAP: Duration = Duration::from_secs(50);
+/// A failed check is only shown once the last good numbers are this old.
+const SHOW_ERROR_AFTER_SECS: i64 = 600;
+
+/// What the last runs of `agy usage` gave.
+struct State {
+    good: Option<(Value, DateTime<Utc>)>,
+    err: Option<String>,
+    last_run: Option<Instant>,
+    running: bool,
+}
+
+static STATE: Mutex<State> = Mutex::new(State { good: None, err: None, last_run: None, running: false });
+
+fn state() -> std::sync::MutexGuard<'static, State> {
+    STATE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// `agy usage` takes ~3–4 s, but up to ~40 s when Google's endpoints are slow
+/// to answer (seen 2026-12-08: TLS handshake timeouts). So only the very first
+/// check is waited for; after that a refresh shows the last numbers at once,
+/// asks agy in the background and sends the result to the window as
+/// `antigravity-usage` when it arrives.
+pub async fn fetch(app: &AppHandle, u: &mut Usage) -> Result<(), String> {
+    let start = {
+        let mut s = state();
+        if s.running || s.last_run.is_some_and(|t| t.elapsed() < MIN_GAP) {
+            None
+        } else {
+            s.running = true;
+            Some(s.good.is_none())
         }
-        Err(e) => return Err(e.to_string()),
     };
-    // agy may be rewriting the file right now; the next refresh will catch it.
-    let v: Value = serde_json::from_str(raw.trim().trim_start_matches('\u{feff}'))
-        .map_err(|_| "Antigravity data is being written, retrying on next refresh".to_string())?;
-    let read_at: Option<DateTime<Utc>> =
-        std::fs::metadata(&path).and_then(|m| m.modified()).ok().map(DateTime::<Utc>::from);
-    let (windows, others) = parse(&v, Utc::now());
-    if windows.is_empty() {
-        return Err("no Gemini quota in Antigravity's data (new format?)".into());
+    match start {
+        Some(true) => {
+            let r = tauri::async_runtime::spawn_blocking(check).await.map_err(|e| e.to_string());
+            finish(r.and_then(|r| r));
+        }
+        Some(false) => {
+            let (app, mut later) = (app.clone(), u.clone());
+            std::thread::spawn(move || {
+                finish(check());
+                if let Err(e) = fill(&mut later) {
+                    later.error = Some(e);
+                }
+                let _ = app.emit_to("main", "antigravity-usage", later);
+            });
+        }
+        None => {}
     }
+    fill(u)
+}
+
+fn finish(r: Result<Value, String>) {
+    let mut s = state();
+    s.running = false;
+    s.last_run = Some(Instant::now());
+    match r {
+        Ok(v) => {
+            s.good = Some((v, Utc::now()));
+            s.err = None;
+        }
+        Err(e) => s.err = Some(e),
+    }
+}
+
+/// One run of `agy usage --json`, as `{"quota": …}`.
+fn check() -> Result<Value, String> {
+    let exe = agy_exe().ok_or("Antigravity CLI not found: install agy and sign in first")?;
+    let dir = agy_dir()?;
+    remove_old_hook_in(&dir);
+    // One log file of ours, rewritten each run, instead of a new one in agy's log/ every time.
+    let log = dir.join(AGY_LOG);
+    let _ = std::fs::remove_file(&log);
+    let args = ["--log-file".as_ref(), log.as_os_str(), "usage".as_ref(), "--json".as_ref()];
+    let v = usage_to_quota(&run_hidden(&exe, &args, &dir, RUN_TIMEOUT)?)?;
+    if parse(&v, Utc::now()).0.is_empty() {
+        return Err("no Gemini quota in agy usage (new format?)".into());
+    }
+    Ok(v)
+}
+
+fn fill(u: &mut Usage) -> Result<(), String> {
+    let s = state();
+    let Some((v, at)) = &s.good else {
+        return Err(s.err.clone().unwrap_or_else(|| "checking agy…".into()));
+    };
+    let (windows, others) = parse(v, Utc::now());
     u.windows = windows;
-    let mut note: Vec<String> = vec![];
-    if let Some(t) = v["plan_tier"].as_str().filter(|s| !s.is_empty()) {
-        note.push(t.to_string());
-    }
-    if !others.is_empty() {
-        note.push(format!("Claude/GPT {others}"));
-    }
-    if let Some(t) = read_at {
-        note.push(format!("agy {}", ago(Utc::now() - t)));
-    }
-    u.note = Some(note.join(" · "));
-    if let Some(t) = read_at {
-        u.fetched_at = t.to_rfc3339();
-    }
+    u.note = (!others.is_empty()).then(|| format!("Claude/GPT {others}"));
+    u.fetched_at = at.to_rfc3339();
+    u.error = s.err.clone().filter(|_| (Utc::now() - *at).num_seconds() > SHOW_ERROR_AFTER_SECS);
     Ok(())
 }
 
-fn ago(d: chrono::Duration) -> String {
-    let m = d.num_minutes().max(0);
-    if m < 1 {
-        "just now".into()
-    } else if m < 60 {
-        format!("{m} min ago")
-    } else if m < 48 * 60 {
-        format!("{} h ago", m / 60)
-    } else {
-        format!("{} d ago", m / 1440)
+/// `agy usage --json` → `{"quota": {bucket id: bucket}}`, the shape `parse` reads.
+fn usage_to_quota(out: &str) -> Result<Value, String> {
+    let v: Value = serde_json::from_str(out.trim().trim_start_matches('\u{feff}')).map_err(|_| {
+        if out.contains("flag provided but not defined") || out.contains("Usage of") {
+            "agy is too old for `agy usage`: run agy update".to_string()
+        } else {
+            "could not read agy usage output".to_string()
+        }
+    })?;
+    if v["status"].as_str() != Some("SUCCESS") {
+        let msg = v["response"].as_str().or(v["error"].as_str()).unwrap_or("").trim();
+        let msg = msg.lines().next().unwrap_or("").chars().take(160).collect::<String>();
+        return Err(if msg.is_empty() { "agy usage failed".into() } else { format!("agy usage: {msg}") });
     }
+    let mut quota = serde_json::Map::new();
+    for g in v["command"]["data"]["groups"].as_array().into_iter().flatten() {
+        for b in g["buckets"].as_array().into_iter().flatten() {
+            if let Some(id) = b["id"].as_str() {
+                quota.insert(id.to_string(), b.clone());
+            }
+        }
+    }
+    Ok(serde_json::json!({ "quota": quota }))
+}
+
+/// Run a program with no window and no input; return its stdout. Killed past `timeout`.
+fn run_hidden(exe: &Path, args: &[&std::ffi::OsStr], dir: &Path, timeout: Duration) -> Result<String, String> {
+    let mut cmd = Command::new(exe);
+    cmd.args(args).current_dir(dir).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    let mut child = cmd.spawn().map_err(|e| format!("could not start agy: {e}"))?;
+    // Read on a thread so a full pipe can never stall the child.
+    let mut stdout = child.stdout.take().ok_or("no stdout")?;
+    // Sent in chunks: a process agy leaves running (its updater) may hold the
+    // pipe open after agy exits, so the end of the pipe can't be waited for.
+    let (tx, rx) = std::sync::mpsc::channel::<Vec<u8>>();
+    std::thread::spawn(move || {
+        let mut buf = [0u8; 8192];
+        while let Ok(n @ 1..) = stdout.read(&mut buf) {
+            if tx.send(buf[..n].to_vec()).is_err() {
+                break;
+            }
+        }
+    });
+    let start = Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break st,
+            Ok(None) if start.elapsed() > timeout => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err("agy timed out".into());
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(100)),
+            Err(e) => return Err(e.to_string()),
+        }
+    };
+    // Take what is there; stop at the end of the pipe, after 1 s of quiet or 5 s in all.
+    let mut bytes = vec![];
+    let until = Instant::now() + Duration::from_secs(5);
+    while let Ok(chunk) = rx.recv_timeout(Duration::from_secs(1)) {
+        bytes.extend(chunk);
+        if Instant::now() > until {
+            break;
+        }
+    }
+    let out = String::from_utf8_lossy(&bytes).into_owned();
+    // agy reports its own failures as JSON; only an empty answer is an error here.
+    if out.trim().is_empty() {
+        return Err(format!("agy exited with {status} and no output"));
+    }
+    Ok(out)
 }
 
 /// One bucket → (pct used, reset). A window whose reset time has passed was
-/// reset since agy last looked, so it is at 0 %. agy reports a window that has
-/// not started as the Unix epoch.
+/// reset since, so it is at 0 %. agy reports a window that has not started
+/// as the Unix epoch.
 fn bucket(b: &Value, now: DateTime<Utc>) -> Option<(f64, Option<DateTime<Utc>>)> {
     if b["disabled"].as_bool() == Some(true) {
         return None;
@@ -228,36 +311,82 @@ fn parse(v: &Value, now: DateTime<Utc>) -> (Vec<Window>, String) {
 mod tests {
     use super::*;
 
+    /// Captured from agy 1.5.26 on 2026-12-08 (descriptions shortened).
+    const REAL: &str = r#"{"conversation_id":"","status":"SUCCESS","response":"Gemini Models\tWeekly Limit Remaining\t97%\t2026-12-15T08:54:44Z\n","duration_seconds":0,"num_turns":0,"usage":{"input_tokens":0},"command":{"name":"usage","data":{"description":"…","groups":[{"name":"Gemini Models","description":"…","buckets":[{"id":"gemini-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":0.9745504260063171,"reset_time":"2026-12-15T08:54:44Z"},{"id":"gemini-5h","name":"Five Hour Limit Remaining","window":"5h","remaining_fraction":0.898201584815979,"reset_time":"2026-12-08T13:54:44Z"}]},{"name":"Claude and GPT models","description":"…","buckets":[{"id":"3p-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"},{"id":"3p-5h","name":"Five Hour Limit Remaining","window":"5h","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"}]}]}}}"#;
+
     #[test]
-    fn parses_real_snapshot() {
-        // Shape captured from agy 1.5.18 on 2026-11-27.
-        let v: Value = serde_json::from_str(
-            r#"{"plan_tier":"Google AI Pro","quota":{
-            "3p-5h":{"remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z","reset_in_seconds":0},
-            "3p-weekly":{"remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z","reset_in_seconds":0},
-            "gemini-5h":{"remaining_fraction":0.8621743,"reset_time":"2026-11-27T17:55:41Z","reset_in_seconds":4161},
-            "gemini-weekly":{"remaining_fraction":0.9299697,"reset_time":"2026-12-03T23:54:26Z","reset_in_seconds":544086}}}"#,
-        )
-        .unwrap();
-        let now = DateTime::parse_from_rfc3339("2026-11-27T16:46:00Z").unwrap().with_timezone(&Utc);
+    fn parses_real_usage() {
+        let v = usage_to_quota(REAL).unwrap();
+        let now = DateTime::parse_from_rfc3339("2026-12-08T10:45:00Z").unwrap().with_timezone(&Utc);
         let (ws, others) = parse(&v, now);
         assert_eq!(ws.len(), 2);
         assert_eq!(ws[0].name, "5 h");
-        assert!((ws[0].pct - 13.78).abs() < 0.01);
+        assert!((ws[0].pct - 10.18).abs() < 0.01, "{}", ws[0].pct);
+        assert_eq!(ws[0].resets_at.as_deref(), Some("2026-12-08T13:54:44+00:00"));
         assert_eq!(ws[1].name, "7 d");
-        assert!((ws[1].pct - 7.0).abs() < 0.01);
+        assert!((ws[1].pct - 2.54).abs() < 0.01, "{}", ws[1].pct);
+        // Claude/GPT group unused (epoch reset): not shown.
         assert_eq!(others, "");
 
         // After the 5 h reset passes, that window is back to 0 %.
-        let later = DateTime::parse_from_rfc3339("2026-11-27T18:00:00Z").unwrap().with_timezone(&Utc);
+        let later = DateTime::parse_from_rfc3339("2026-12-08T14:00:00Z").unwrap().with_timezone(&Utc);
         let (ws, _) = parse(&v, later);
         assert_eq!(ws[0].pct, 0.0);
         assert!(ws[0].resets_at.is_none());
     }
 
     #[test]
+    fn usage_errors() {
+        let e = usage_to_quota(r#"{"status":"ERROR","response":"You are not logged into Antigravity.\nmore"}"#).unwrap_err();
+        assert_eq!(e, "agy usage: You are not logged into Antigravity.");
+        assert_eq!(usage_to_quota(r#"{"status":"ERROR"}"#).unwrap_err(), "agy usage failed");
+        assert!(usage_to_quota("Usage of agy.exe:\n  --add-dir").unwrap_err().contains("agy update"));
+        assert_eq!(usage_to_quota("garbage").unwrap_err(), "could not read agy usage output");
+        // SUCCESS but no buckets: parse finds no windows.
+        let v = usage_to_quota(r#"{"status":"SUCCESS","command":{"data":{"groups":[]}}}"#).unwrap();
+        assert!(parse(&v, Utc::now()).0.is_empty());
+    }
+
+    /// The only test that touches the shared state.
+    #[test]
+    fn cache_and_errors() {
+        let mut u = Usage::default();
+        finish(Err("agy timed out".into()));
+        assert_eq!(fill(&mut u).unwrap_err(), "agy timed out");
+
+        finish(Ok(usage_to_quota(REAL).unwrap()));
+        let mut u = Usage::default();
+        fill(&mut u).unwrap();
+        assert_eq!(u.windows.len(), 2);
+        assert!(u.error.is_none());
+
+        // A failed check right after a good one: keep the numbers, hide the error.
+        finish(Err("agy timed out".into()));
+        let mut u = Usage::default();
+        fill(&mut u).unwrap();
+        assert_eq!(u.windows.len(), 2);
+        assert!(u.error.is_none());
+
+        // Good numbers 11 min old and still failing: show both.
+        if let Some((_, at)) = state().good.as_mut() {
+            *at -= chrono::Duration::minutes(11);
+        }
+        let mut u = Usage::default();
+        fill(&mut u).unwrap();
+        assert_eq!(u.windows.len(), 2);
+        assert_eq!(u.error.as_deref(), Some("agy timed out"));
+
+        disconnect_state_only();
+        assert_eq!(fill(&mut Usage::default()).unwrap_err(), "checking agy…");
+    }
+
+    fn disconnect_state_only() {
+        *state() = State { good: None, err: None, last_run: None, running: false };
+    }
+
+    #[test]
     fn used_third_party_group_goes_to_note() {
-        let v = json!({"quota":{
+        let v = serde_json::json!({"quota":{
             "gemini-5h":{"remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"},
             "3p-5h":{"remaining_fraction":0.75,"reset_time":"2099-01-01T00:00:00Z"}}});
         let (ws, others) = parse(&v, Utc::now());
@@ -265,13 +394,64 @@ mod tests {
         assert_eq!(others, "5 h 25%");
     }
 
+    fn temp_dir(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("llmuo-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
     #[test]
-    fn hook_path_rules() {
-        assert_eq!(
-            hook_command(Path::new(r"C:\Users\a\x.json")).unwrap(),
-            r"more > C:\Users\a\x.json.tmp && findstr . C:\Users\a\x.json.tmp >nul && move /y C:\Users\a\x.json.tmp C:\Users\a\x.json >nul"
-        );
-        assert_eq!(legacy_hook_command(Path::new(r"C:\Users\a\x.json")), r"more > C:\Users\a\x.json");
-        assert!(hook_command(Path::new(r"C:\Users\a b\x.json")).is_err());
+    fn removes_only_our_old_hook() {
+        let dir = temp_dir("hook");
+        let settings = dir.join("settings.json");
+        for cmd in old_hook_commands(&dir) {
+            let s = serde_json::json!({"statusLine":{"type":"command","command":cmd,"stack_with_default":true},"trustedWorkspaces":["C:\\x"]});
+            std::fs::write(&settings, s.to_string()).unwrap();
+            std::fs::write(dir.join(SNAPSHOT), "{}").unwrap();
+            remove_old_hook_in(&dir);
+            let after: Value = serde_json::from_str(&std::fs::read_to_string(&settings).unwrap()).unwrap();
+            assert!(after.get("statusLine").is_none(), "{cmd}");
+            assert_eq!(after["trustedWorkspaces"][0], "C:\\x");
+            assert!(!dir.join(SNAPSHOT).exists());
+        }
+        // Someone else's status line stays.
+        let mine = r#"{"statusLine":{"type":"command","command":"my-status.exe"}}"#;
+        std::fs::write(&settings, mine).unwrap();
+        remove_old_hook_in(&dir);
+        assert_eq!(std::fs::read_to_string(&settings).unwrap(), mine);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn run_hidden_outcomes() {
+        let dir = temp_dir("run");
+        let bat = |name: &str, body: &str| {
+            let p = dir.join(name);
+            std::fs::write(&p, format!("@echo off\r\n{body}\r\n")).unwrap();
+            p
+        };
+        let ok = bat("ok.bat", "echo %*\r\nexit /b 0");
+        let silent = bat("silent.bat", "exit /b 3");
+        let hang = bat("hang.bat", "ping -n 30 127.0.0.1 >nul");
+        let t = Duration::from_secs(20);
+
+        let out = run_hidden(&ok, &["usage".as_ref(), "--json".as_ref()], &dir, t).unwrap();
+        assert_eq!(out.trim(), "usage --json");
+        assert!(run_hidden(&silent, &[], &dir, t).unwrap_err().contains("no output"));
+
+        // Exits but leaves a child holding the pipe (like agy's updater): output still arrives, fast.
+        let orphan = bat("orphan.bat", "echo {\"status\":\"SUCCESS\"}\r\nstart /b cmd /c \"ping -n 20 127.0.0.1 >nul\"\r\nexit /b 0");
+        let start = Instant::now();
+        let out = run_hidden(&orphan, &[], &dir, t).unwrap();
+        assert!(out.starts_with("{\"status\":\"SUCCESS\"}"), "{out}");
+        assert!(start.elapsed() < Duration::from_secs(5), "{:?}", start.elapsed());
+
+        let start = Instant::now();
+        let e = run_hidden(&hang, &[], &dir, Duration::from_secs(2)).unwrap_err();
+        assert!(e.contains("timed out"), "{e}");
+        assert!(start.elapsed() < Duration::from_secs(5));
+
+        assert!(run_hidden(&dir.join("missing.exe"), &[], &dir, t).unwrap_err().contains("could not start"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -81,7 +81,7 @@ fn add_account(
         if cfg.accounts.iter().any(|a| a.provider == Provider::AntigravityCli) {
             return Err("Antigravity CLI is already added".into());
         }
-        providers::antigravity::connect(&app)?;
+        providers::antigravity::connect()?;
     }
     let id = format!("acc-{}", chrono::Utc::now().timestamp_millis());
     if let Some(s) = secret.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
@@ -116,7 +116,7 @@ fn add_account(
 async fn remove_account(app: AppHandle, id: String) -> Result<Config, String> {
     let mut cfg = config::load(&app);
     if cfg.accounts.iter().any(|a| a.id == id && a.provider == Provider::AntigravityCli) {
-        providers::antigravity::disconnect(&app);
+        providers::antigravity::disconnect();
     }
     cfg.accounts.retain(|a| a.id != id);
     config::delete_secret(&id);
@@ -144,7 +144,7 @@ async fn fetch_all(app: AppHandle) -> Vec<providers::Usage> {
         async move {
             if a.provider == Provider::AntigravityCli {
                 let mut u = providers::base_usage(a);
-                if let Err(e) = providers::antigravity::fetch(app, &mut u) {
+                if let Err(e) = providers::antigravity::fetch(app, &mut u).await {
                     u.error = Some(e);
                 }
                 u
