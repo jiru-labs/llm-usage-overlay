@@ -1,14 +1,14 @@
-## What's new in v0.1.8
+## What's new in v0.1.9
 
-- **Antigravity is now read live with `agy usage`**: the overlay used to read agy's status-line hook, which only updated while agy ran on this PC. Quota spent anywhere else (another computer, the IDE) never showed up and, once the windows reset, it read 0 %. agy 1.5.26 added an official `agy usage --json` command: the app now runs it with no window on every refresh. No prompt, no quota used, no token stored, and nothing written to agy's settings.
-- The old hook and its files are removed from agy's folder automatically.
-- Needs agy 1.5.26 or later (agy updates itself; or run `agy update`).
+- **No more console window flashing**: every few refreshes, agy's own update check started a background updater with a console of its own, which Windows showed as a window opening and closing at once. The overlay's runs now skip agy's self-update (`AGY_CLI_DISABLE_AUTO_UPDATE`); agy still updates itself whenever you use it.
 
-## Novedades de la v0.1.8
+## Novedades de la v0.1.9
 
-- **Antigravity se lee en vivo con `agy usage`**: el overlay leía el gancho de línea de estado de agy, que solo se actualizaba mientras agy corría en este PC. La cuota gastada en otro sitio (otro equipo, el IDE) no aparecía y, al reiniciarse las ventanas, marcaba 0 %. agy 1.5.26 trae un comando oficial, `agy usage --json`: la app ahora lo ejecuta sin ventana en cada actualización. Sin prompt, sin gastar cuota, sin guardar tokens y sin tocar los ajustes de agy.
-- El gancho viejo y sus ficheros se quitan solos de la carpeta de agy.
-- Necesita agy 1.5.26 o posterior (agy se actualiza solo; o ejecuta `agy update`).
+- **Se acabó la ventana de consola que aparecía y desaparecía**: cada cierto número de actualizaciones, la comprobación de versión del propio agy lanzaba un actualizador en segundo plano con consola propia, y Windows la mostraba como una ventana que se abría y se cerraba al momento. Ahora las ejecuciones del overlay se saltan la autoactualización de agy (`AGY_CLI_DISABLE_AUTO_UPDATE`); agy se sigue actualizando solo cuando lo usas.
+
+## v0.1.8
+
+- **Antigravity is now read live with `agy usage`** instead of agy's status-line hook, so quota spent anywhere shows up. Needs agy 1.5.26 or later.
 
 ## v0.1.7
 
