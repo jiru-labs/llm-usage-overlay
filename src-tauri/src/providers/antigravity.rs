@@ -219,6 +219,10 @@ fn usage_to_quota(out: &str) -> Result<Value, String> {
 fn run_hidden(exe: &Path, args: &[&std::ffi::OsStr], dir: &Path, timeout: Duration) -> Result<String, String> {
     let mut cmd = Command::new(exe);
     cmd.args(args).current_dir(dir).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    // agy's update check spawns a background updater with a console of its own, which
+    // Windows Terminal shows as a window flashing open and shut. Our runs skip it; agy
+    // still updates itself whenever the user runs it. Only the value "true" works ("1" doesn't).
+    cmd.env("AGY_CLI_DISABLE_AUTO_UPDATE", "true");
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -438,6 +442,10 @@ mod tests {
         let out = run_hidden(&ok, &["usage".as_ref(), "--json".as_ref()], &dir, t).unwrap();
         assert_eq!(out.trim(), "usage --json");
         assert!(run_hidden(&silent, &[], &dir, t).unwrap_err().contains("no output"));
+
+        // agy's self-update is off for our runs (its updater flashes a console window).
+        let env = bat("env.bat", "echo %AGY_CLI_DISABLE_AUTO_UPDATE%");
+        assert_eq!(run_hidden(&env, &[], &dir, t).unwrap().trim(), "true");
 
         // Exits but leaves a child holding the pipe (like agy's updater): output still arrives, fast.
         let orphan = bat("orphan.bat", "echo {\"status\":\"SUCCESS\"}\r\nstart /b cmd /c \"ping -n 20 127.0.0.1 >nul\"\r\nexit /b 0");
