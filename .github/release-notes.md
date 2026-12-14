@@ -1,10 +1,16 @@
-## What's new in v0.1.9
+## What's new in v0.1.10
+
+- **Abliteration AI**: works with either an Organization Admin API key (`billing:read` → today / week / month USD spend plus spendable prepaid balance) or a Project API key (`ak_…` → prepaid credits bar and remaining balance, with 80 % / 95 % alerts).
+- **OpenCode**: wait through transient non-JSON responses (such as a Cloudflare check on startup) before reporting `not signed in`.
+
+## Novedades de la v0.1.10
+
+- **Abliteration AI**: funciona tanto con una Admin API key (`billing:read` → gasto hoy / semana / mes en USD más saldo prepago disponible) como con una Project API key (`ak_…` → barra de créditos prepagos y saldo restante, con avisos al 80 % / 95 %).
+- **OpenCode**: espera ante respuestas transitorias sin JSON (como una comprobación de Cloudflare al arrancar) antes de marcar que no has iniciado sesión.
+
+## v0.1.9
 
 - **No more console window flashing**: every few refreshes, agy's own update check started a background updater with a console of its own, which Windows showed as a window opening and closing at once. The overlay's runs now skip agy's self-update (`AGY_CLI_DISABLE_AUTO_UPDATE`); agy still updates itself whenever you use it.
-
-## Novedades de la v0.1.9
-
-- **Se acabó la ventana de consola que aparecía y desaparecía**: cada cierto número de actualizaciones, la comprobación de versión del propio agy lanzaba un actualizador en segundo plano con consola propia, y Windows la mostraba como una ventana que se abría y se cerraba al momento. Ahora las ejecuciones del overlay se saltan la autoactualización de agy (`AGY_CLI_DISABLE_AUTO_UPDATE`); agy se sigue actualizando solo cuando lo usas.
 
 ## v0.1.8
 
