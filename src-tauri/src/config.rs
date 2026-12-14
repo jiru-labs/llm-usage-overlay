@@ -14,6 +14,8 @@ pub enum Provider {
     Anthropic,
     /// OpenAI org, Admin key.
     Openai,
+    /// Abliteration AI: Admin key (billing:read → costs + balance) or Project API key (/v1/credits).
+    Abliteration,
     /// Plan limits via a session signed in inside the app (embedded WebView2).
     /// Needs nothing else installed. See web_session.rs.
     ClaudeWeb,

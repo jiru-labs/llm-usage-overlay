@@ -60,7 +60,7 @@ main::-webkit-scrollbar-thumb, section::-webkit-scrollbar-thumb { background: va
 /* One line per limit: name · bar · % · reset or warning. Colour = state only. */
 .lim {
   --c: var(--neutral);
-  display: grid; grid-template-columns: 40px 1fr 36px 84px;
+  display: grid; grid-template-columns: 48px 1fr 36px 84px;
   align-items: center; gap: 8px; height: 20px;
 }
 .lim.warn { --c: var(--warn); }

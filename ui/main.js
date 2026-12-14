@@ -161,6 +161,21 @@ function checkAlerts(usages) {
         if (u.month >= (u.budget_month * th) / 100) alertOnce(`${u.id}|budget|${th}`, month,t("alert.budget", { label: u.label, p: th }), t("alert.budget.body", { v: usd(u.month), b: usd(u.budget_month) }));
       }
     }
+    if (u.credits_total > 0 && u.balance != null) {
+      const used = u.credits_used ?? Math.max(0, u.credits_total - u.balance);
+      const pct = (used / u.credits_total) * 100;
+      const period = String(Math.round(u.credits_total * 100));
+      for (const th of [80, 95]) {
+        if (pct >= th) {
+          alertOnce(
+            `${u.id}|credits|${th}`,
+            period,
+            t("alert.credits", { label: u.label, p: Math.round(pct) }),
+            t("alert.credits.body", { v: usd(u.balance), u: usd(used), t: usd(u.credits_total) }),
+          );
+        }
+      }
+    }
   }
   // Forget alerts older than 40 days.
   const cutoff = Date.now() - 40 * 864e5;
@@ -212,8 +227,25 @@ function renderAccount(u) {
     body += row(t("today"), u.day, dayB) + row(t("week"), u.week, weekB) + row(t("month"), u.month, b);
     const proj = u.month != null ? monthProjection(u.month) : null;
     if (proj != null) body += `<div class="sub">${t("spend.pace", { v: usd(proj) })}${b ? t("spend.budget", { v: usd(b) }) : ""}</div>`;
-    pill = `${usd(u.day)} · ${usd(u.month)}`;
+    pill = u.balance != null ? `${usd(u.month)} · ${t("credits.left", { v: usd(u.balance) })}` : `${usd(u.day)} · ${usd(u.month)}`;
     pillLevel = b && u.month != null ? level(u.month / b) : "";
+  } else if (u.credits_total != null && u.balance != null) {
+    const total = u.credits_total;
+    const used = u.credits_used ?? Math.max(0, total - u.balance);
+    const ratio = total > 0 ? Math.max(0, Math.min(1, used / total)) : (u.balance > 0 ? 0 : 1);
+    const pct = ratio * 100;
+    const st = pct >= 95 || u.balance <= 0 ? "bad" : pct >= 80 ? "warn" : "";
+    const left = t("credits.left", { v: usd(u.balance) });
+    const tip = `${t("credits.used_of", { u: usd(used), t: usd(total) })} · ${left}`;
+    body += `<div class="lim ${st}" title="${esc(tip)}">
+      <span class="k">${esc(t("credits"))}</span>
+      ${bar(ratio)}
+      <span class="v">${Math.round(pct)}%</span>
+      <span class="r">${esc(left)}</span>
+    </div>`;
+    body += `<div class="sub">${esc(t("credits.used_of", { u: usd(used), t: usd(total) }))}</div>`;
+    pill = left;
+    pillLevel = st;
   }
   if (u.error) {
     body += `<div class="err">${esc(tb(u.error))}</div>`;
@@ -326,6 +358,7 @@ function syncForm() {
   const plan = !!WEB[p] || p === "antigravity_cli";
   $("row-secret").hidden = plan;
   $("row-budget").hidden = plan;
+  $("label-secret").textContent = t(p === "abliteration" ? "add.key.api_or_admin" : "add.key");
   $("hint").textContent = hint(p);
 }
 

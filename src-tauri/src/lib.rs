@@ -88,6 +88,8 @@ fn add_account(
         config::set_secret(&id, s)?;
     } else if matches!(provider, Provider::Anthropic | Provider::Openai) {
         return Err("this provider needs an admin key".into());
+    } else if provider == Provider::Abliteration {
+        return Err("this provider needs an API key".into());
     }
     cfg.accounts.push(Account {
         id,
@@ -96,6 +98,7 @@ fn add_account(
             match provider {
                 Provider::Anthropic => "Anthropic API",
                 Provider::Openai => "OpenAI API",
+                Provider::Abliteration => "Abliteration AI",
                 Provider::ClaudeWeb => "Claude Code",
                 Provider::ChatgptWeb => "Codex",
                 Provider::OpencodeWeb => "OpenCode",
@@ -120,6 +123,7 @@ async fn remove_account(app: AppHandle, id: String) -> Result<Config, String> {
     }
     cfg.accounts.retain(|a| a.id != id);
     config::delete_secret(&id);
+    providers::abliteration::forget(&id);
     web_session::forget(&app, &id);
     config::save(&app, &cfg)?;
     Ok(cfg)

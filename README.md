@@ -10,7 +10,7 @@
 
 **Know how much AI you're using — without handing your data to anyone else.**
 
-A small always-on-top Windows overlay for people who code with AI CLIs. It shows, at a glance, how much of your plan's limits you've used in **Claude Code**, **Codex CLI**, **OpenCode** and **Antigravity CLI**, plus the **Gemini app** and your **Anthropic / OpenAI API** spend. Local-first, no telemetry, no account of ours, open source.
+A small always-on-top Windows overlay for people who code with AI CLIs. It shows, at a glance, how much of your plan's limits you've used in **Claude Code**, **Codex CLI**, **OpenCode** and **Antigravity CLI**, plus the **Gemini app** and your **Anthropic / OpenAI / Abliteration AI** API spend. Local-first, no telemetry, no account of ours, open source.
 
 The limits belong to your plan, not to the tool: Claude Code shares them with claude.ai, Codex CLI with the rest of Codex in your ChatGPT plan. So each row below is a plan, and the CLI that uses it.
 
@@ -33,8 +33,9 @@ Built with [Tauri 2](https://tauri.app) (Rust + WebView2), about 40 MB of RAM.
 | **OpenCode** | OpenCode Go / Zen | Go / Go Plus limits (5 h, weekly, monthly) and your Zen balance | Sign in to opencode.ai in the window that opens |
 | **Antigravity CLI** (`agy`) | Google AI Pro / Ultra | Gemini model quota in Antigravity: 5-hour and weekly (%); the Claude/GPT group once you use it | agy 1.5.26 or later, installed and signed in. See below |
 | **Gemini app** (gemini.google.com, mobile) | Google AI free / Plus / Pro / Ultra | Gemini app limits: 5-hour and weekly (%). Separate from Antigravity's quota | Sign in to your Google account in the window that opens |
-| **Anthropic API** | Organization spend today / this week / this month (USD) | An Admin key (`sk-ant-admin…`) |
-| **OpenAI API** | Organization spend today / this week / this month (USD) | An Admin key |
+| **Anthropic API** | API spend | Organization spend today / this week / this month (USD) | An Admin key (`sk-ant-admin…`) |
+| **OpenAI API** | API spend | Organization spend today / this week / this month (USD) | An Admin key |
+| **Abliteration AI** | Prepaid API | Today / week / month spend + balance (Admin key) or prepaid credits balance (Project key) | An Admin key (`billing:read`) or Project API key (`ak_…`) |
 
 Web-plan accounts need nothing else installed: no CLI, no browser extension. API spend uses the providers' official Admin APIs. Periods are UTC, as the providers count them.
 
@@ -88,7 +89,7 @@ ui/                          plain HTML/CSS/JS, no bundler
 src-tauri/src/lib.rs         window, tray, shortcuts, commands
 src-tauri/src/config.rs      accounts (JSON in %APPDATA%) + keys (Credential Manager)
 src-tauri/src/web_session.rs plan sign-ins (claude.ai, chatgpt.com, opencode.ai, gemini.google.com)
-src-tauri/src/providers/     Admin API spend (Anthropic, OpenAI), Antigravity CLI (agy usage)
+src-tauri/src/providers/     API spend & credits (Anthropic, OpenAI, Abliteration AI), Antigravity CLI (agy usage)
 src-tauri/capabilities/      what each window may call
 ```
 

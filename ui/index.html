@@ -34,10 +34,11 @@
             <option value="gemini_web" data-i18n="p.gemini_web"></option>
             <option value="anthropic" data-i18n="p.anthropic"></option>
             <option value="openai" data-i18n="p.openai"></option>
+            <option value="abliteration" data-i18n="p.abliteration"></option>
           </select>
         </label>
         <label><span data-i18n="add.label">Name</span> <input name="label" data-i18n-ph="add.label.ph" /></label>
-        <label id="row-secret"><span data-i18n="add.key">Admin key</span> <input name="secret" type="password" autocomplete="off" /></label>
+        <label id="row-secret"><span id="label-secret" data-i18n="add.key">Admin key</span> <input name="secret" type="password" autocomplete="off" /></label>
         <label id="row-budget"><span data-i18n="add.budget">Monthly budget</span> <input name="budget_month" type="number" min="0" step="1" /></label>
         <p id="hint" class="hint"></p>
         <button type="submit" data-i18n="add.submit">Add</button>

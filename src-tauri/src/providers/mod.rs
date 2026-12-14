@@ -2,6 +2,7 @@
 //! Periods are UTC calendar periods (day, ISO week from Monday, month), because
 //! that is how the providers bucket their own data.
 
+pub mod abliteration;
 mod anthropic;
 pub mod antigravity;
 mod openai;
@@ -30,6 +31,15 @@ pub struct Usage {
     pub budget_month: Option<f64>,
     /// Plan limit windows (subscriptions): 5h, 7d, per-model...
     pub windows: Vec<Window>,
+    /// Spendable prepaid balance in USD, when the provider exposes one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub balance: Option<f64>,
+    /// Total prepaid credits (USD), when the provider reports credits/usage instead of period spend.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub credits_total: Option<f64>,
+    /// Cumulative prepaid credits consumed (USD).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub credits_used: Option<f64>,
     pub note: Option<String>,
     pub error: Option<String>,
     pub fetched_at: String,
@@ -109,6 +119,10 @@ pub async fn fetch(client: &reqwest::Client, acc: &Account, secret: Option<Strin
         Provider::Openai => match secret {
             Some(k) => openai::fetch(client, &k, &mut u).await,
             None => Err("missing admin key".into()),
+        },
+        Provider::Abliteration => match secret {
+            Some(k) => abliteration::fetch(client, &acc.id, &k, &mut u).await,
+            None => Err("missing API key".into()),
         },
         // Need the app handle (embedded webview); handled in crate::web_session.
         Provider::ClaudeWeb | Provider::ChatgptWeb | Provider::OpencodeWeb | Provider::GeminiWeb | Provider::AntigravityCli => {

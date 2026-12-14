@@ -82,7 +82,8 @@ const OPENCODE: Site = Site {
     probe: "https://opencode.ai/console/api/orgs",
     body: r#"
     const o = await get('/console/api/orgs');
-    if (o.status === 401 || o.status === 403 || o.json === null) return send({ ok: false, error: 'not signed in to opencode.ai' });
+    if (o.status === 401 || o.status === 403) return send({ ok: false, error: 'not signed in to opencode.ai' });
+    if (o.json === null) return; // Cloudflare check or redirect in progress
     if (!o.ok) return send({ ok: false, error: 'opencode.ai workspaces: HTTP ' + o.status });
     const m = JSON.stringify(o.json).match(/(?:org|wrk)_[A-Za-z0-9_-]+/);
     if (!m) return send({ ok: false, error: 'no opencode.ai workspace found' });
