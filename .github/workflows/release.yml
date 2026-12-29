@@ -23,7 +23,11 @@ jobs:
         with:
           node-version: 22
 
-      - uses: dtolnay/rust-toolchain@stable
+      # Third-party actions by commit: this job can publish and attest, and a tag
+      # can be moved to other code by whoever controls their repository.
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12
+        with:
+          toolchain: stable
 
       - name: Build installer
         run: |
@@ -48,7 +52,7 @@ jobs:
         with:
           subject-path: dist/*.exe
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: dist/*
           body_path: .github/release-notes.md
